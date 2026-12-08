@@ -4,6 +4,14 @@
 
 ---
 
+## [4.1.0] - 2026-12-07
+
+Flag `--prefix-commands` (prefixo próprio dos comandos), verificação diferida
+por onda (só o alterado; suíte/lint/type-check/build completos só no final) e
+README mais enxuto. Ver [2026-12-07-4.1.0](2026-12-07-4.1.0.md).
+
+---
+
 ## [4.0.1] - 2026-11-25
 
 Corrige caminho relativo de `.agents/hooks.json`, leitura de `toolCall.args`/`REPO_ROOT` e contrato JSON dos hooks no Antigravity mantendo compatibilidade com o Gemini CLI. Ver [2026-11-25-4.0.1](2026-11-25-4.0.1.md).
