@@ -21,10 +21,7 @@ Siga `.specify/workflows/git-flow.md`.
 
 - **Uma pergunta por mensagem**; proponha a melhor interpretação e peça confirmação.
 - Nunca `git add -A`, `git add .` nem `git commit -a`: stage só de caminhos explícitos.
-- **Commit só com confirmação.** Antes de cada `git commit`, mostre a mensagem e a
-  lista exata de arquivos e pergunte **"Posso commitar?"**. Sem um sim explícito,
-  não commite: as mudanças ficam no working tree e você diz o que ficou pendente.
-  A configuração de permissões do harness também pede confirmação (`git commit` em `ask`); as duas valem.
+- **Commit só com confirmação:** antes de cada `git commit`, mostre a mensagem e os arquivos e pergunte **"Posso commitar?"**; sem um sim explícito, nada é commitado e fica no working tree (`.specify/workflows/git-flow.md`).
 - Nunca invente comando de verificação: use os da constituição (seção 4). Verificação `(não configurado)`: escreva isso e avise que aqueles critérios serão autodeclarados.
 - Não altere `spec.md` nem `plan.md`. Lacuna ou erro neles → aponte e indique `/jarvis-clarify` ou `/jarvis-plan`.
 

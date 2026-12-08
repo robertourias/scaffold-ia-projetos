@@ -4,7 +4,13 @@
 const fs = require("fs");
 const path = require("path");
 const readline = require("readline");
-const { VALID_TARGETS, parseTargets, renderHarness } = require("./adapters");
+const {
+  VALID_TARGETS,
+  DEFAULT_PREFIX,
+  applyPrefix,
+  parseTargets,
+  renderHarness,
+} = require("./adapters");
 
 const args = process.argv.slice(2);
 const has = (...f) => f.some((x) => args.includes(x));
@@ -31,7 +37,24 @@ function extractTargetFlag(argv) {
   return { provided: false, value: null };
 }
 
+function extractPrefixFlag(argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--prefix-commands") {
+      const next = argv[i + 1];
+      if (!next || next.startsWith("-")) return { provided: true, value: "" };
+      return { provided: true, value: next };
+    }
+    if (a.startsWith("--prefix-commands=")) {
+      return { provided: true, value: a.slice("--prefix-commands=".length) };
+    }
+  }
+  return { provided: false, value: null };
+}
+
 const targetFlag = extractTargetFlag(args);
+const prefixFlag = extractPrefixFlag(args);
+const PREFIX_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
 const HARNESS_WARNING =
   "--upgrade substitui edicoes locais no harness: AGENTS.md, .specify/{templates,packs,workflows,hooks} e os adapters dos targets ativos (.claude/, .github/, .agents/, .gemini/, GEMINI.md).";
@@ -48,6 +71,7 @@ Uso:
   npx specnico                              instala (interativo ou padrao claude); nunca sobrescreve
   npx specnico --target claude,copilot      instala para assistentes especificos
   npx specnico --target all                 instala para Claude Code, Copilot e Google AI Pro
+  npx specnico --prefix-commands nicoletti  instala os comandos com prefixo proprio (/nicoletti-specify)
   npx specnico --upgrade [--target ...]     atualiza o harness; preserva .specify/memory/, specs/ e settings.json
   npx specnico --force                      sobrescreve tudo, inclusive .specify/memory/ e specs/
   npx specnico --check                      diagnostica versao, targets e drift local
@@ -58,6 +82,9 @@ ${HARNESS_WARNING}
 Opcoes:
   --target,  -t  Assistentes alvo: claude, copilot, gemini ou all (separados por virgula;
                  use +copilot no --upgrade para acrescentar um target aos atuais)
+  --prefix-commands <nome>  Prefixo dos comandos/skills (padrao: jarvis). Ex.: nicoletti
+                 gera /nicoletti-specify. Gravado em .specify/.specnico-config.json;
+                 o --upgrade preserva o prefixo instalado
   --upgrade, -u  Atualiza o harness preservando .specify/memory/, specs/ e settings.json
   --force,   -f  Sobrescreve tudo (pede confirmacao se o contexto ja foi preenchido)
   --yes,     -y  Confirma o --force, o --migrate ou o target padrao sem perguntar
@@ -152,34 +179,41 @@ function normalizeText(str) {
   return str.replace(/\r\n/g, "\n");
 }
 
-function filesEqual(a, b) {
-  let bufA, bufB;
-  try {
-    bufA = fs.readFileSync(a);
-    bufB = fs.readFileSync(b);
-  } catch {
-    return false;
-  }
-  if (isBinaryPath(a) || isBinaryPath(b) || bufA.includes(0) || bufB.includes(0)) {
-    return bufA.equals(bufB);
-  }
-  return normalizeText(bufA.toString("utf8")) === normalizeText(bufB.toString("utf8"));
+// Conteudo esperado de um arquivo-fonte apos aplicar o prefixo. Binario (.png
+// ou com byte nulo) volta como Buffer cru; texto volta como string ja com o
+// prefixo projetado (com o padrao `jarvis` e identidade).
+function expectedContent(src, prefix) {
+  const buf = fs.readFileSync(src);
+  if (isBinaryPath(src) || buf.includes(0)) return buf;
+  return applyPrefix(normalizeText(buf.toString("utf8")), prefix);
 }
 
-function textFileEquals(dest, expectedContent) {
+function destMatchesSource(dest, src, prefix) {
+  const expected = expectedContent(src, prefix);
+  if (Buffer.isBuffer(expected)) {
+    try {
+      return fs.readFileSync(dest).equals(expected);
+    } catch {
+      return false;
+    }
+  }
+  return textFileEquals(dest, expected);
+}
+
+function textFileEquals(dest, expectedText) {
   try {
     const actual = fs.readFileSync(dest, "utf8");
-    return normalizeText(actual) === normalizeText(expectedContent);
+    return normalizeText(actual) === normalizeText(expectedText);
   } catch {
     return false;
   }
 }
 
-function copyRecursive(src, dest, overwrite, kind) {
+function copyRecursive(src, dest, overwrite, kind, prefix) {
   if (fs.statSync(src).isDirectory()) {
     fs.mkdirSync(dest, { recursive: true });
     for (const name of fs.readdirSync(src)) {
-      copyRecursive(path.join(src, name), path.join(dest, name), overwrite, kind);
+      copyRecursive(path.join(src, name), path.join(dest, name), overwrite, kind, prefix);
     }
     return;
   }
@@ -190,11 +224,13 @@ function copyRecursive(src, dest, overwrite, kind) {
     console.log(`  skip       ${path.relative(cwd, dest)} (ja existe)`);
     return;
   }
-  if (existed && overwrite && filesEqual(src, dest)) {
+  if (existed && overwrite && destMatchesSource(dest, src, prefix)) {
     return;
   }
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  fs.copyFileSync(src, dest);
+  const expected = expectedContent(src, prefix);
+  if (Buffer.isBuffer(expected)) fs.copyFileSync(src, dest);
+  else fs.writeFileSync(dest, expected, "utf8");
   if (existed) {
     stats.overwritten++;
     if (kind === "harness") stats.harnessOverwritten++;
@@ -244,14 +280,14 @@ function listFiles(dir) {
   return out;
 }
 
-function countFilledData() {
+function countFilledData(prefix) {
   let count = 0;
   for (const rel of DATA) {
     const src = path.join(pkgRoot, rel);
     if (!fs.existsSync(src)) continue;
     for (const srcFile of listFiles(src)) {
       const destFile = path.join(cwd, path.relative(pkgRoot, srcFile));
-      if (fs.existsSync(destFile) && !filesEqual(srcFile, destFile)) count++;
+      if (fs.existsSync(destFile) && !destMatchesSource(destFile, srcFile, prefix)) count++;
     }
   }
   return count;
@@ -276,25 +312,53 @@ function readFileOrNull(p) {
   return fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null;
 }
 
-function readInstalledTargets(dir) {
+function readConfig(dir) {
   const raw = readFileOrNull(path.join(dir, CONFIG_FILE));
-  if (!raw) return ["claude"];
+  if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed.targets) && parsed.targets.length > 0) {
-      return VALID_TARGETS.filter((t) => parsed.targets.includes(t));
-    }
+    return JSON.parse(raw);
   } catch {
-    // config invalido -> fallback claude
+    return null;
+  }
+}
+
+function readInstalledTargets(dir) {
+  const parsed = readConfig(dir);
+  if (parsed && Array.isArray(parsed.targets) && parsed.targets.length > 0) {
+    return VALID_TARGETS.filter((t) => parsed.targets.includes(t));
   }
   return ["claude"];
 }
 
-function writeInstalledTargets(dir, targets) {
+function readInstalledPrefix(dir) {
+  const parsed = readConfig(dir);
+  const p = parsed && typeof parsed.commandPrefix === "string" ? parsed.commandPrefix.trim() : "";
+  return PREFIX_RE.test(p) ? p : DEFAULT_PREFIX;
+}
+
+// Resolve o prefixo de comandos: flag informada (validada) vence; senao o do
+// config instalado; senao o padrao `jarvis`.
+function resolvePrefix() {
+  if (prefixFlag.provided) {
+    const v = String(prefixFlag.value || "").trim().toLowerCase();
+    if (!PREFIX_RE.test(v)) {
+      console.error(
+        `--prefix-commands invalido: "${prefixFlag.value}". Use minusculas, numeros e hifens, comecando por letra (ex.: nicoletti).`,
+      );
+      process.exit(1);
+    }
+    return v;
+  }
+  return readInstalledPrefix(cwd);
+}
+
+function writeInstalledConfig(dir, targets, prefix) {
   fs.mkdirSync(path.join(dir, ".specify"), { recursive: true });
+  const config = { targets };
+  if (prefix && prefix !== DEFAULT_PREFIX) config.commandPrefix = prefix;
   fs.writeFileSync(
     path.join(dir, CONFIG_FILE),
-    `${JSON.stringify({ targets }, null, 2)}\n`,
+    `${JSON.stringify(config, null, 2)}\n`,
     "utf8",
   );
 }
@@ -327,17 +391,17 @@ async function resolveTargets({ allowPrompt }) {
   return ["claude"];
 }
 
-function harnessDrift(targets) {
+function harnessDrift(targets, prefix) {
   let drift = 0;
   for (const rel of HARNESS) {
     const src = path.join(pkgRoot, rel);
     if (!fs.existsSync(src)) continue;
     for (const srcFile of listFiles(src)) {
       const destFile = path.join(cwd, path.relative(pkgRoot, srcFile));
-      if (!fs.existsSync(destFile) || !filesEqual(srcFile, destFile)) drift++;
+      if (!fs.existsSync(destFile) || !destMatchesSource(destFile, srcFile, prefix)) drift++;
     }
   }
-  for (const { rel, content } of renderHarness(pkgRoot, targets)) {
+  for (const { rel, content } of renderHarness(pkgRoot, targets, prefix)) {
     const destFile = path.join(cwd, rel);
     if (!fs.existsSync(destFile) || !textFileEquals(destFile, content)) drift++;
   }
@@ -384,10 +448,12 @@ function checkInstallation() {
         }
       })()
     : readInstalledTargets(cwd);
-  const drift = harnessDrift(targets);
+  const prefix = resolvePrefix();
+  const drift = harnessDrift(targets, prefix);
   console.log(`specnico instalado: ${installedVersion}`);
   console.log(`specnico disponivel: ${version}`);
   console.log(`Targets ativos: ${targets.join(", ")}`);
+  if (prefix !== DEFAULT_PREFIX) console.log(`Prefixo de comandos: ${prefix}`);
   console.log(`Drift no harness: ${drift} arquivo(s)`);
   const obsolete = targets.includes("claude") ? obsoleteSkillFiles() : [];
   if (obsolete.length > 0) {
@@ -401,17 +467,17 @@ function checkInstallation() {
   }
 }
 
-function installFiles(overwriteHarness, overwriteData, targets) {
+function installFiles(overwriteHarness, overwriteData, targets, prefix) {
   for (const rel of HARNESS) {
     const src = path.join(pkgRoot, rel);
-    if (fs.existsSync(src)) copyRecursive(src, path.join(cwd, rel), overwriteHarness, "harness");
+    if (fs.existsSync(src)) copyRecursive(src, path.join(cwd, rel), overwriteHarness, "harness", prefix);
   }
-  for (const { rel, content } of renderHarness(pkgRoot, targets)) {
+  for (const { rel, content } of renderHarness(pkgRoot, targets, prefix)) {
     writeRenderedFile(rel, content, overwriteHarness);
   }
   for (const rel of DATA) {
     const src = path.join(pkgRoot, rel);
-    if (fs.existsSync(src)) copyRecursive(src, path.join(cwd, rel), overwriteData, "data");
+    if (fs.existsSync(src)) copyRecursive(src, path.join(cwd, rel), overwriteData, "data", prefix);
   }
 }
 
@@ -435,6 +501,7 @@ async function runMigrate() {
     process.exit(1);
   }
   const targets = await resolveTargets({ allowPrompt: false });
+  const prefix = resolvePrefix();
   warnSpecKit(false);
   const useGit = detectGit(cwd);
   const ops = planMigration(cwd);
@@ -469,10 +536,10 @@ async function runMigrate() {
     }
   }
   try {
-    applyMigration(cwd, ops, useGit);
-    installFiles(true, false, targets);
+    applyMigration(cwd, ops, useGit, prefix);
+    installFiles(true, false, targets, prefix);
     fs.writeFileSync(path.join(cwd, VERSION_FILE), `${version}\n`);
-    writeInstalledTargets(cwd, targets);
+    writeInstalledConfig(cwd, targets, prefix);
     if (useGit) gitAddPaths(cwd, [...createdData, VERSION_FILE, CONFIG_FILE]);
     if (useGit) gitIn(cwd, "rm", "-q", "-f", "--ignore-unmatch", "--", LEGACY_VERSION_FILE);
     fs.rmSync(path.join(cwd, LEGACY_VERSION_FILE), { force: true });
@@ -523,9 +590,10 @@ async function main() {
   }
 
   const targets = await resolveTargets({ allowPrompt: !upgrade && !force });
+  const prefix = resolvePrefix();
 
   if (force && !yes) {
-    const filledCount = countFilledData();
+    const filledCount = countFilledData(prefix);
     if (filledCount > 0) {
       const msg = `--force vai sobrescrever .specify/memory/ e specs/: ${filledCount} arquivo(s) com conteudo diferente do padrao do specnico seriam sobrescritos (incluindo .specify/memory/).`;
       if (!process.stdin.isTTY) {
@@ -545,14 +613,14 @@ async function main() {
 
   console.log(`specnico ${version} [${targets.join(", ")}] -> ${cwd}\n`);
 
-  installFiles(upgrade || force, force, targets);
+  installFiles(upgrade || force, force, targets, prefix);
   if ((upgrade || force) && targets.includes("claude")) removeObsoleteSkills();
 
   const shouldWriteVersion = upgrade || force || (previous === null && stats.harnessSkipped === 0);
   if (shouldWriteVersion) {
     fs.mkdirSync(path.join(cwd, ".specify"), { recursive: true });
     fs.writeFileSync(path.join(cwd, VERSION_FILE), `${version}\n`);
-    writeInstalledTargets(cwd, targets);
+    writeInstalledConfig(cwd, targets, prefix);
   }
 
   console.log(
@@ -560,9 +628,12 @@ async function main() {
   );
   if (!upgrade && !force && stats.skipped === 0) {
     console.log(
-      hasExistingCode(cwd)
-        ? "Próximo: /jarvis-onboard (projeto existente: lê o código e preenche a memória)"
-        : "Próximo: /jarvis-constitution (projeto novo: entrevista e memória)",
+      applyPrefix(
+        hasExistingCode(cwd)
+          ? "Próximo: /jarvis-onboard (projeto existente: lê o código e preenche a memória)"
+          : "Próximo: /jarvis-constitution (projeto novo: entrevista e memória)",
+        prefix,
+      ),
     );
   }
 
@@ -786,9 +857,11 @@ function formatOp(op) {
   return `  write ${op.to}`;
 }
 
-function concatContent(dir, op) {
+function concatContent(dir, op, prefix = DEFAULT_PREFIX) {
   const parts = [];
-  if (op.header) parts.push(`${op.header}\n`);
+  // O cabecalho pode conter o marcador de migracao (/jarvis-constitution); com
+  // prefixo customizado ele precisa casar com a skill instalada (tambem projetada).
+  if (op.header) parts.push(`${applyPrefix(op.header, prefix)}\n`);
   op.from.forEach((rel, i) => {
     let text = fs.readFileSync(path.join(dir, rel), "utf8").replace(/^\uFEFF/, "");
     if (!text.endsWith("\n")) text += "\n";
@@ -824,7 +897,7 @@ function gitAddPaths(dir, rels) {
   for (const rel of rels) gitIn(dir, "add", "--", rel);
 }
 
-function applyMigration(dir, ops, useGit) {
+function applyMigration(dir, ops, useGit, prefix = DEFAULT_PREFIX) {
   const abs = (rel) => path.join(dir, rel);
   const git = (...a) => gitIn(dir, ...a);
   const tracked = (rel) => useGit && git("ls-files", "--error-unmatch", "--", rel).status === 0;
@@ -841,7 +914,7 @@ function applyMigration(dir, ops, useGit) {
       fs.renameSync(abs(op.from), abs(op.to));
     } else if (op.op === "concat") {
       ensureParent(op.to);
-      fs.writeFileSync(abs(op.to), concatContent(dir, op));
+      fs.writeFileSync(abs(op.to), concatContent(dir, op, prefix));
       if (useGit) gitAddPaths(dir, [op.to]);
       for (const rel of op.from) removePath(rel);
     } else if (op.op === "remove") {

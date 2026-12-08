@@ -30,7 +30,7 @@ Você deve executar a revisão em **dois estágios estritamente sequenciais**:
 
 ### Estágio 1 — Funcional (GATES)
 
-- [ ] **Verificação executada**: type-check, lint e testes de `.specify/memory/constitution.md` rodaram (pelo `runner` ou implementador) e o relatório com saída real recortada está disponível, conforme a skill `verification`. Critério de aceite marcado `[x]` sem evidência é 🔴 BLOCKER — o checkbox é autodeclaração até prova em contrário.
+- [ ] **Verificação executada**: há relatório com saída real recortada (pelo `runner` ou implementador), conforme a skill `verification`. **Por onda**, basta a evidência **do escopo alterado** (teste focado + lint/type-check dos arquivos da tarefa) — não cobre suíte completa, lint/type-check do projeto nem build por onda; **na review final**, exija a verificação do projeto inteiro. Critério `[x]` sem a evidência aplicável é 🔴 BLOCKER — o checkbox é autodeclaração até prova em contrário.
 - [ ] **Guardrails respeitados**: nenhuma regra `GR-XXX` de `.specify/memory/constitution.md` foi violada; nenhum caminho protegido foi editado sem pedido explícito.
 - [ ] **Constituição respeitada**: nenhum princípio `CN-XXX` de `.specify/memory/constitution.md` foi violado. Violação é 🔴 BLOCKER mesmo com testes verdes — teste passando não prova que a estrutura está certa.
 - [ ] **Gate de Spec**: o `spec.md` estava `Status: approved` **antes** da implementação, e o campo não foi alterado por agente.

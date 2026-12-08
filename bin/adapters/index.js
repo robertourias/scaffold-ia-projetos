@@ -1,7 +1,7 @@
 "use strict";
 
 const path = require("path");
-const { readText } = require("./shared");
+const { readText, applyPrefix, DEFAULT_PREFIX } = require("./shared");
 const { renderClaude } = require("./claude");
 const { renderCopilot } = require("./copilot");
 const { renderGemini } = require("./gemini");
@@ -50,7 +50,7 @@ function parseTargets(raw, existing = []) {
   return VALID_TARGETS.filter((v) => selected.has(v));
 }
 
-function renderHarness(pkgRoot, targets) {
+function renderHarness(pkgRoot, targets, prefix = DEFAULT_PREFIX) {
   const agentsMd = readText(path.join(pkgRoot, "core", "AGENTS.md"));
   const out = [{ rel: "AGENTS.md", content: agentsMd }];
   const seen = new Set(["AGENTS.md"]);
@@ -64,11 +64,18 @@ function renderHarness(pkgRoot, targets) {
       out.push(file);
     }
   }
-  return out;
+  // Projeta o prefixo escolhido no caminho das skills (jarvis-X → prefix-X) e no
+  // conteúdo (referências /jarvis-*). Com o padrão `jarvis` é no-op.
+  return out.map(({ rel, content }) => ({
+    rel: applyPrefix(rel, prefix),
+    content: applyPrefix(content, prefix),
+  }));
 }
 
 module.exports = {
   VALID_TARGETS,
+  DEFAULT_PREFIX,
+  applyPrefix,
   parseTargets,
   renderHarness,
 };

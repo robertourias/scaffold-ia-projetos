@@ -61,7 +61,7 @@ revisão** e não passe para o Estágio 2.
 
 Gates, na ordem:
 
-1. **Verificação executada** — os comandos da seção 4 da constituição rodaram (pelo `runner` ou implementador) e o relatório com saída real recortada está disponível? Critério marcado `[x]` sem evidência é 🔴 BLOCKER. Não re-execute a suíte inteira se o orquestrador já trouxe o relatório do `runner` (ou informou que está rodando em paralelo).
+1. **Verificação executada** — há relatório com saída real recortada (pelo `runner` ou implementador)? Em `Modo: onda N`, basta a evidência **do escopo alterado** (teste focado + lint/type-check dos arquivos da tarefa); suíte completa, lint/type-check do projeto e build só são cobrados em `Modo: final`. Critério `[x]` sem a evidência aplicável é 🔴 BLOCKER. Não re-execute a suíte inteira se o orquestrador já trouxe o relatório do `runner` (ou informou que está rodando em paralelo).
 2. **Guardrails respeitados** — nenhuma regra `GR-XXX` violada, nenhum caminho protegido editado sem pedido explícito.
 3. **Constituição respeitada** — nenhum princípio `CN-XXX` violado. Testes verdes não provam isso; leia a estrutura.
 4. **Gate de Spec** — o `spec.md` estava `approved` antes da implementação, e o campo não foi alterado por agente; mudança normativa em `spec.md`/`plan.md` aprovados tem entrada em `## Emendas`.

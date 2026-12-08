@@ -21,10 +21,7 @@ Carregue a skill `verification` (evidência antes de `[x]`) e leia
 ## Regras gerais
 
 - Nunca `git add -A`, `git add .` nem `git commit -a`: stage só de caminhos explícitos.
-- **Commit só com confirmação.** Antes de cada `git commit`, mostre a mensagem e a
-  lista exata de arquivos e pergunte **"Posso commitar?"**. Sem um sim explícito,
-  não commite: as mudanças ficam no working tree e você diz o que ficou pendente.
-  A configuração de permissões do harness também pede confirmação (`git commit` em `ask`); as duas valem.
+- **Commit só com confirmação:** antes de cada `git commit`, mostre a mensagem e os arquivos e pergunte **"Posso commitar?"**; sem um sim explícito, nada é commitado e fica no working tree (`.specify/workflows/git-flow.md`).
 - Nunca marque `[x]` sem correspondência explícita entre o relato do humano (ou evidência) e o que a Instrução da pendência pedia.
 - Nunca edite tarefas já existentes em `tasks.md` além de checkbox/Pendência Manual; lacunas viram tarefas **novas** em `## Convergência`.
 - Nunca altere `plan.md` nem o texto da Spec; só o cabeçalho de Status (passo 5).

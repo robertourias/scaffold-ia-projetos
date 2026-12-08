@@ -685,3 +685,45 @@ test("--target inválido falha com exit 1", () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr, /Target desconhecido/);
 });
+
+test("--prefix-commands renomeia skills e reescreve referências; padrão continua jarvis", () => {
+  const dir = tmp();
+  const r = run(dir, "--prefix-commands", "nicoletti");
+  assert.equal(r.status, 0, r.stderr);
+  // skills renomeadas no alvo, núcleo jarvis-* intacto
+  assert.ok(existsSync(path.join(dir, ".claude/skills/nicoletti-specify/SKILL.md")));
+  assert.ok(existsSync(path.join(dir, ".claude/skills/nicoletti-implement/SKILL.md")));
+  assert.ok(!existsSync(path.join(dir, ".claude/skills/jarvis-specify")));
+  // conteúdo renderizado e copiado transformado, sem jarvis- remanescente
+  const agents = read(dir, "AGENTS.md");
+  assert.match(agents, /\/nicoletti-specify/);
+  assert.ok(!agents.includes("jarvis-"));
+  const implement = read(dir, ".claude/skills/nicoletti-implement/SKILL.md");
+  assert.match(implement, /Próximo: `\/nicoletti-converge`/);
+  const sdd = read(dir, ".specify/workflows/sdd.md");
+  assert.match(sdd, /\/nicoletti-/);
+  assert.ok(!sdd.includes("jarvis-"));
+  // config grava o prefixo
+  assert.equal(JSON.parse(read(dir, CONFIG_FILE)).commandPrefix, "nicoletti");
+  // --check limpo e --upgrade preserva o prefixo
+  assert.equal(run(dir, "--check").status, 0);
+  const up = run(dir, "--upgrade");
+  assert.equal(up.status, 0, up.stderr);
+  assert.ok(existsSync(path.join(dir, ".claude/skills/nicoletti-specify/SKILL.md")));
+  assert.equal(JSON.parse(read(dir, CONFIG_FILE)).commandPrefix, "nicoletti");
+});
+
+test("instalação padrão não grava commandPrefix e usa jarvis", () => {
+  const dir = tmp();
+  assert.equal(run(dir).status, 0);
+  assert.equal(JSON.parse(read(dir, CONFIG_FILE)).commandPrefix, undefined);
+  assert.ok(existsSync(path.join(dir, ".claude/skills/jarvis-specify/SKILL.md")));
+});
+
+test("--prefix-commands inválido (caracteres fora do padrão ou vazio) falha com exit 1", () => {
+  for (const v of ["nico_letti", "9nico", ""]) {
+    const r = run(tmp(), "--prefix-commands", v);
+    assert.equal(r.status, 1, `prefixo ${JSON.stringify(v)} deveria falhar`);
+    assert.match(r.stderr, /prefix-commands invalido/);
+  }
+});

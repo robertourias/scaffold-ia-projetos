@@ -18,10 +18,7 @@ de verificação) e siga `.specify/workflows/git-flow.md`.
 ## Regras gerais
 
 - Nunca `git add -A`, `git add .` nem `git commit -a`: stage só de caminhos explícitos (arquivos da correção, do teste e do relato do bug).
-- **Commit só com confirmação.** Antes de cada `git commit`, mostre a mensagem e a
-  lista exata de arquivos e pergunte **"Posso commitar?"**. Sem um sim explícito,
-  não commite: as mudanças ficam no working tree e você diz o que ficou pendente.
-  A configuração de permissões do harness também pede confirmação (`git commit` em `ask`); as duas valem.
+- **Commit só com confirmação:** antes de cada `git commit`, mostre a mensagem e os arquivos e pergunte **"Posso commitar?"**; sem um sim explícito, nada é commitado e fica no working tree (`.specify/workflows/git-flow.md`).
 - **Proteja o contexto principal:** delegue a execução de testes, suíte completa, lint, type-check e build ao subagente **`runner`** — nunca despeje logs brutos na thread principal. Se o diagnóstico cruzar múltiplos módulos ou apps, dispare subagentes somente leitura em paralelo na mesma rodada.
 - Correção **mínima**: nada de refatoração, limpeza ou feature carona.
 - Não edite `spec.md`/`plan.md` de nenhuma Spec e não mexa em Status nem no backlog.

@@ -54,15 +54,17 @@ pessoal.
 
 Como você já roda em contexto isolado e descartável, execute os comandos da
 seção 4 de `.specify/memory/constitution.md` (e do arquivo de `projects/` do
-escopo, se houver) que se aplicam ao que você alterou — preferindo o teste
-focado no módulo alterado quando existir — e **inclua apenas a saída real
-recortada no seu relatório** (nunca logs brutos longos):
+escopo, se houver) **restritos ao que você alterou** e **inclua apenas a saída
+real recortada no seu relatório** (nunca logs brutos longos):
 
-| Alterou | Rode |
+| Alterou | Rode (só o alterado) |
 |---------|------|
-| qualquer `.ts` | type-check |
-| qualquer código | lint |
-| lógica de negócio | testes |
+| qualquer `.ts` | type-check do escopo alterado |
+| qualquer código | lint dos arquivos alterados |
+| lógica de negócio | o teste focado que cobre a mudança |
+
+Suíte completa, lint/type-check do projeto inteiro e build **não** rodam por
+tarefa — ficam para a verificação final do `/jarvis-implement` (via `runner`).
 
 - Reprovou → corrija e rode de novo. Não avance.
 - `(não configurado)` na constituição → escreva `⚠️ <verificação> não configurada — critério não verificado`. Não finja que passou.

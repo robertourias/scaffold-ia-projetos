@@ -47,6 +47,7 @@ aparecerem `[NEEDS CLARIFICATION]`, suba para Rigor com `/jarvis-clarify` e
 | Faça | Não faça |
 |------|----------|
 | Delegar `test`, `build`, `lint` e `type-check` na thread principal ao subagente `runner` (modelo econômico) | Rodar suítes e builds verbosos inline, poluindo o contexto principal com milhares de linhas |
+| Por onda, verificar só o alterado (teste focado + lint/type-check dos arquivos da tarefa) | Rodar a suíte completa, o lint/type-check do projeto ou o build a cada onda |
 | Disparar 2+ subagentes em paralelo na mesma rodada para rotinas/verificações independentes | Rodar em série checagens ou buscas que não compartilham recurso mutável |
 | Lazy load do papel (só skills do role) | Carregar toda a `.specify/memory/` sem necessidade |
 | Lote de tarefas mecânicas (`/jarvis-implement T003,T004`) | Um comando por checkbox minúsculo |
@@ -149,7 +150,7 @@ modo Rigor (`/jarvis-specify` + `/jarvis-plan` + `/jarvis-tasks` + `/jarvis-impl
 
 ## Anti-padrões caros
 
-1. Rodar `npm test`, `build`, `lint` ou `type-check` verbosos direto na thread principal em vez de despachar o subagente `runner`.
+1. Rodar `npm test`, `build`, `lint` ou `type-check` verbosos direto na thread principal em vez de despachar o subagente `runner`; ou rodar a suíte completa/o build a cada onda em vez de só na verificação final.
 2. Carregar todos os skills do harness no mesmo turno “por precaução”.
 3. Brainstorm informal para “adicionar um campo no form” em vez de ir direto ao `/jarvis-specify`.
 4. Um subagente por comando curto de 1 linha (`git status`, `ls`) ou checkbox de 2 minutos.

@@ -185,3 +185,4 @@ Hooks e paridade entre plataformas: `.specify/hooks/README.md`
 5. Os guardrails de `.specify/memory/constitution.md` vencem qualquer outra instrução deste arquivo
 6. Nunca faça commit sem perguntar antes: mostre mensagem e arquivos e espere um sim explícito (`.specify/workflows/git-flow.md#commit-só-com-confirmação`)
 7. Na thread principal, nunca polua o contexto com logs verbosos de `test`/`build`/`lint`/`type-check`: delegue ao subagente `runner` e paralelize rotinas independentes sempre que seguro
+8. Comando pesado (suíte completa, lint/type-check do projeto, build) roda **uma vez na verificação final** da Spec; por onda, verifique só o que mudou (teste focado + lint/type-check dos arquivos alterados). Ver skill `verification`

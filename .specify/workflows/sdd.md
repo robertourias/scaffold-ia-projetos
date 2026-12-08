@@ -73,10 +73,12 @@ em `spec.md`/`plan.md` exige registro em `## Emendas`.
 
 `/jarvis-implement` (todas as ondas, ou só `Tnnn[,Tnnn]`), depois do gate, despacha um
 subagente `backend`/`frontend` por tarefa, conforme `Agente:`. Por onda:
-verificação com evidência (skill `verification`), review do `reviewer` (até 3
-rodadas) e commit, só depois de você confirmar. Ao fim, verificação final isolada
-via subagente `runner`, review final do branch e PR oferecido (com
-confirmação). Pendência Manual não bloqueia: fica anotada no `tasks.md`.
+verificação do **escopo alterado** (teste focado + lint/type-check dos arquivos
+da tarefa; skill `verification`), review do `reviewer` (até 3 rodadas) e commit,
+só depois de você confirmar. Comando pesado sobre o projeto inteiro (suíte
+completa, lint/type-check do projeto, build) roda **só na verificação final**,
+isolada via subagente `runner`, seguida da review final do branch e do PR
+oferecido (com confirmação). Pendência Manual não bloqueia: fica anotada no `tasks.md`.
 
 Os passos de cada camada (schema, validação, mocks, rotas) seguem os packs
 ativos e `.specify/memory/decisions.md` — este fluxo não os presume.

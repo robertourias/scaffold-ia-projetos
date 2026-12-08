@@ -43,17 +43,26 @@ contexto principal limpo:
   exit code, contagem de casos/erros e recorte real de ≤ 15 linhas) **satisfaz
   integralmente** o gate do `[x]` e o Estágio 1 do `reviewer`.
 
-## O que rodar
+## O que rodar — por onda vs. ao final
 
-| Você alterou | Rode |
+Comando pesado (suíte inteira, lint/type-check do projeto, build) **não** roda a
+cada tarefa/onda: roda **uma vez na verificação final** da Spec. Por onda,
+verifique **só o que você alterou**.
+
+**Por onda/tarefa — escopo do que mudou:**
+
+| Você alterou | Rode (restrito ao alterado) |
 |--------------|------|
-| qualquer `.ts` / `.tsx` | type-check |
-| qualquer código | lint |
-| lógica de negócio ou de componente | testes |
-| dependências, config de build | build |
+| qualquer `.ts` / `.tsx` | type-check do escopo alterado |
+| qualquer código | lint dos arquivos alterados |
+| lógica de negócio ou de componente | o teste focado que cobre a mudança |
 
-Não rode a suíte inteira quando um arquivo de teste específico cobre a mudança —
-mas diga qual rodou.
+Nunca a suíte inteira, o lint/type-check do projeto todo nem build por onda —
+diga qual comando focado rodou.
+
+**Ao final da Spec — projeto inteiro (via `runner`):** suíte completa,
+lint e type-check do projeto e build. É o gate do `/jarvis-implement` (Passo 6)
+e do `/jarvis-converge`.
 
 ## Como reportar
 

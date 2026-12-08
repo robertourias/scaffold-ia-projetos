@@ -42,6 +42,9 @@
 | FR-001 | T001, T002 | `<comando|teste>` |
 
 ## Verificação
+<!-- Por onda: só o alterado (teste focado + lint/type-check dos arquivos da
+tarefa). A suíte completa, o lint/type-check do projeto e o build abaixo rodam na
+verificação final (skill `verification`). -->
 | O quê | Comando | Saída esperada |
 |-------|---------|----------------|
 | Testes | `<comando>` | <saída esperada> |

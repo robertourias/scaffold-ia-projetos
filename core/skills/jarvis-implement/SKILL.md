@@ -34,10 +34,7 @@ Siga `.specify/workflows/git-flow.md`.
 ## Regras gerais
 
 - Nunca `git add -A`, `git add .` nem `git commit -a`: stage só de caminhos explícitos.
-- **Commit só com confirmação.** Antes de cada `git commit`, mostre a mensagem e a
-  lista exata de arquivos e pergunte **"Posso commitar?"**. Sem um sim explícito,
-  não commite: as mudanças ficam no working tree e você diz o que ficou pendente.
-  A configuração de permissões do harness também pede confirmação (`git commit` em `ask`); as duas valem.
+- **Commit só com confirmação:** antes de cada `git commit`, mostre a mensagem e os arquivos e pergunte **"Posso commitar?"**; sem um sim explícito, nada é commitado e fica no working tree (`.specify/workflows/git-flow.md`).
 - Nunca rode comandos verbosos (`test`, `build`, `lint`, `type-check`) diretamente na thread principal do orquestrador: despache sempre o subagente **`runner`** (em paralelo quando os comandos forem independentes e sem disputa de diretório de build/banco).
 - Nunca paralelize tarefas com dependência real nem que declarem o mesmo arquivo.
 - Nunca execute tarefa com dependência não atendida; nunca avance de onda com a anterior quebrada.
@@ -193,7 +190,7 @@ Para cada onda, **em ordem**:
 
 2. **Paralelismo:** 2+ tarefas independentes e sem colisão → despache todos os subagentes numa só rodada. `--serial` ou colisão → em sequência.
 
-3. **Colete os relatórios** (arquivos alterados, saída da verificação recortada, critérios marcados). Falha ou `não verificado` → a onda **não** está concluída; `[x]` de agente que reportou `⚠️ não verificado` não conta — reabra a tarefa. **Pendência Manual não bloqueia:** o implementador a anota em `tasks.md` (`## Pendências Manuais`, formato da skill `verification`); acumule (tarefa, critério, instrução) para o resumo.
+3. **Colete os relatórios** (arquivos alterados, verificação recortada **do escopo alterado**, critérios marcados). Por onda vale só o alterado (teste focado + lint/type-check dos arquivos da tarefa); suíte completa, lint/type-check do projeto e build ficam para o Passo 6. Falha ou `não verificado` → a onda **não** está concluída; `[x]` de agente que reportou `⚠️ não verificado` não conta — reabra a tarefa. **Pendência Manual não bloqueia:** o implementador a anota em `tasks.md` (`## Pendências Manuais`, formato da skill `verification`); acumule (tarefa, critério, instrução) para o resumo.
 
 4. **Review da onda** (`--no-review` pula e registra `- [onda N] review pulada (--no-review)` em `review.md`). Despache `reviewer` — que recebe o pacote completo, não o recorte do implementador:
 
@@ -224,7 +221,7 @@ Para cada onda, **em ordem**:
 
 ## Passo 6 — Finalização
 
-1. **Verificação final do conjunto (via `runner`):** **não** rode os comandos verbosos inline na thread principal. Despache o subagente **`runner`** com os comandos da seção 4 da constituição (type-check, lint, testes e build, se configurado) sobre o projeto inteiro (ou dispare 2+ `runner`s em paralelo na mesma rodada para checagens independentes que não compartilhem diretório de build/banco, ex.: `lint` + `type-check` + `testes`, deixando `build` separado se escrever em `dist`/`.next`). Receba o relatório condensado.
+1. **Verificação final do conjunto (via `runner`):** é aqui — e só aqui — que rodam os comandos pesados sobre o **projeto inteiro** (suíte completa, lint e type-check do projeto e build). **Não** rode inline na thread principal: despache o subagente **`runner`** com os comandos da seção 4 da constituição (ou dispare 2+ `runner`s em paralelo na mesma rodada para checagens independentes que não compartilhem diretório de build/banco, ex.: `lint` + `type-check` + `testes`, deixando `build` separado se escrever em `dist`/`.next`). Receba o relatório condensado.
 2. **Review final:** `reviewer` com `Modo: final`, `Spec: specs/NNN-slug` (pacote completo), `Diff: git diff <BASE>..HEAD` e `Verificação: <relatório condensado do runner>`.
    - Com 🔴/🟡: **uma única** rodada de correção (mesma atribuição do Passo 5.4), `Modo: re-review`, repita o item 1 via `runner` e commite `fix(<escopo>): NNN-slug — review final`. Sem correção aplicada → sem commit.
    - 🟡/🟢 que restarem → `review.md` como `- [final] arquivo:linha — texto`.
